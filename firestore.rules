@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{userId}
+    // Document ID: userId (string)
+    // Fields:
+    //   - uid: string (required) - ID único de Firebase Auth
+    //   - displayName: string (optional) - Nombre visible
+    //   - email: string (required, email format) - Correo electrónico
+    //   - photoURL: string (optional) - URL de la foto de perfil
+    //   - createdAt: timestamp (required) - Fecha de creación
+    //
+    // Collection: /users/{userId}/messages/{messageId}
+    // Document ID: auto-generated (string)
+    // Fields:
+    //   - userId: string (required) - ID del usuario
+    //   - role: string (required, enum: ["user", "model"]) - Rol del emisor
+    //   - content: string (required, size < 5000) - Contenido del mensaje
+    //   - timestamp: timestamp (required) - Fecha y hora del mensaje
+    //
+    // Collection: /users/{userId}/images/{imageId}
+    // Document ID: auto-generated (string)
+    // Fields:
+    //   - userId: string (required) - ID del usuario
+    //   - prompt: string (required, size < 1000) - Prompt utilizado
+    //   - imageUrl: string (required, size < 2000000) - URL base64 o referencia de la imagen
+    //   - size: string (required, enum: ["1K", "2K", "4K"]) - Tamaño de la imagen
+    //   - timestamp: timestamp (required) - Fecha de generación
+    //
+    // ===============================================================
+
+    // Collection: /videos/{videoId}
+    // Document ID: auto-generated (string)
+    // Fields:
+    //   - userId: string (required) - ID del usuario
+    //   - prompt: string (required, size < 1000) - Prompt utilizado
+    //   - videoUrl: string (required, size < 2000) - URL del video generado
+    //   - resolution: string (required, enum: ["720p", "1080p"]) - Resolución del video
+    //   - aspectRatio: string (required, enum: ["16:9", "9:16"]) - Relación de aspecto
+    //   - createdAt: timestamp (required) - Fecha de creación
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "reyessh14@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'role']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasOnly(['userId', 'role', 'content', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.role in ['user', 'model'] &&
+             data.content is string && data.content.size() < 5000 &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidImage(data) {
+      return data.keys().hasOnly(['userId', 'prompt', 'imageUrl', 'size', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.prompt is string && data.prompt.size() < 1000 &&
+             data.imageUrl is string && data.imageUrl.size() < 2000000 &&
+             data.size in ['1K', '2K', '4K'] &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasOnly(['userId', 'prompt', 'videoUrl', 'resolution', 'aspectRatio', 'visualStyle', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.prompt is string && data.prompt.size() < 1000 &&
+             data.videoUrl is string && data.videoUrl.size() < 2000 &&
+             data.resolution in ['720p', '1080p', '4K'] &&
+             data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+             (data.visualStyle is string || data.visualStyle == null) &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+
+      match /messages/{messageId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidMessage(request.resource.data);
+      }
+
+      match /images/{imageId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidImage(request.resource.data);
+      }
+    }
+
+    match /videos/{videoId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidVideo(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

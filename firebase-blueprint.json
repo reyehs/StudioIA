@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Información del perfil de usuario autenticado.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "ID único de Firebase Auth" },
+        "displayName": { "type": "string", "description": "Nombre visible" },
+        "email": { "type": "string", "format": "email", "description": "Correo electrónico" },
+        "photoURL": { "type": "string", "description": "URL de la foto de perfil" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación" }
+      },
+      "required": ["uid", "email"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Mensaje individual en una conversación con la IA.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "ID del usuario" },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "Rol del emisor" },
+        "content": { "type": "string", "description": "Contenido del mensaje" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Fecha y hora del mensaje" }
+      },
+      "required": ["userId", "role", "content", "timestamp"]
+    },
+    "GeneratedImage": {
+      "title": "Generated Image",
+      "description": "Registro de imágenes generadas por el usuario.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "ID del usuario" },
+        "prompt": { "type": "string", "description": "Prompt utilizado" },
+        "imageUrl": { "type": "string", "description": "URL base64 o referencia de la imagen" },
+        "size": { "type": "string", "enum": ["1K", "2K", "4K"], "description": "Tamaño de la imagen" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Fecha de generación" }
+      },
+      "required": ["userId", "prompt", "imageUrl", "timestamp"]
+    },
+    "GeneratedVideo": {
+      "title": "Generated Video",
+      "description": "Registro de videos generados por el usuario.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "ID del usuario" },
+        "prompt": { "type": "string", "description": "Prompt utilizado" },
+        "videoUrl": { "type": "string", "description": "URL del video generado" },
+        "resolution": { "type": "string", "enum": ["720p", "1080p"], "description": "Resolución del video" },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16"], "description": "Relación de aspecto" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación" }
+      },
+      "required": ["userId", "prompt", "videoUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Perfiles de usuario."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Historial de chat del usuario."
+    },
+    "/users/{userId}/images/{imageId}": {
+      "schema": "GeneratedImage",
+      "description": "Galería de imágenes generadas por el usuario."
+    },
+    "/videos/{videoId}": {
+      "schema": "GeneratedVideo",
+      "description": "Colección global de videos generados (filtrados por userId en la app)."
+    }
+  }
+}
